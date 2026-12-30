@@ -1,0 +1,17 @@
+{
+  "name": "paper-pulse",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "키워드 논문 자동 요약과 탑티어 학회 트렌드 분석",
+  "scripts": {
+    "start": "node --no-warnings server.mjs",
+    "test": "node --no-warnings --test"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}
