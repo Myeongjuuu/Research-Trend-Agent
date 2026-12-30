@@ -570,7 +570,7 @@ server.on('error', (e) => {
   process.exit(1);
 });
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Research Issue Agent: http://localhost:${PORT}`);
+  console.log(`Research Trend Agent: http://localhost:${PORT}`);
   setInterval(runSync, SYNC_EVERY);
   // 무거운 계산은 하나씩 끊어 돌려 그 사이에 첫 화면 요청을 받는다
   const jobs = [

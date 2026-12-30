@@ -756,7 +756,7 @@ const render = guard(async () => {
     const y = shown === here ? scrollY : 0, pane = main.querySelector('.split .reader'), current = main.querySelector('.split .entry[aria-current]');
     const old = pane && current && { for: shown + current.dataset.id, kids: [...pane.childNodes], top: pane.scrollTop };
     document.body.dataset.view = v; main.replaceChildren(...body.flat().filter(Boolean)); shown = here;
-    document.title = `${main.querySelector('h1')?.textContent ?? ''} · Research Issue Agent`;
+    document.title = `${main.querySelector('h1')?.textContent ?? ''} · Research Trend Agent`;
     settle(old); scrollTo(0, y);
   } catch (e) {
     if (mine !== turn) return;

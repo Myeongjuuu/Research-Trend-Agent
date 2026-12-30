@@ -1,4 +1,4 @@
-# Research Issue Agent
+# Research Trend Agent
 
 AI·뇌과학 논문에서 지금 뭐가 이슈인지, 뭘 먼저 읽을지 정리해 주는 도구입니다. 내 컴퓨터에서 돌아갑니다.
 
