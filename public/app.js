@@ -144,24 +144,50 @@ function part(path, build) {
   return box;
 }
 /** links: [주소, 이름] 그 페이지 안의 기능으로 바로 가는 길 */
-const zone = (path, title, note, links, ...body) => h('section', { class: 'zone' }, h('div', { class: 'zhead' }, h('h2', {}, h('a', { href: `#${path}` }, title)), h('nav', { 'aria-label': `${title} 바로가기` }, links.map(([to, text]) => h('a', { href: `#${to}` }, text)))), note && h('p', { class: 'muted small' }, note), body);
+const zone = (look, path, title, note, links, ...body) => h('section', { class: `zone ${look}` }, h('div', { class: 'zhead' }, h('h2', {}, h('a', { href: `#${path}` }, title)), h('nav', { 'aria-label': `${title} 바로가기` }, links.map(([to, text]) => h('a', { href: `#${to}` }, text)))), note && h('p', { class: 'muted small' }, note), body);
+/** 홈 맨 위: 순위 막대(길이는 추천 합)를 고르면 그 줄이 펼쳐져 주별 비중이 나오고, 큰 제목과 설명이 그 이슈로 바뀐다 */
+function pulse(d, fresh) {
+  if (!d.issues?.length) return h('div', { class: 'pulse on-sky' }, h('div', { class: 'now' }, h('h2', { class: 'long' }, '지금 이슈'), h('p', { class: 'say' }, '학회 자료와 Hugging Face 논문을 받으면 채워집니다.')));
+  const now = h('div', { class: 'now', 'aria-live': 'polite' }), most = Math.max(...d.issues.map((x) => x.score));
+  const weeks = (x) => { const w = weekly12(x), top = Math.max(...w.map((p) => p.share)) || 1; return h('div', { class: 'weeks' }, h('div', { class: 'cols12' }, w.map((p) => hint(h('i', { style: `height:${Math.max(3, (100 * p.share) / top)}%` }), `${p.label}\n비중 ${percent(p.share)}`))), h('p', { class: 'num' }, h('span', {}, day(x.weeks[0].week)), h('span', {}, '주별 비중'), h('span', {}, day(x.weeks.at(-1).week)))); };
+  const rows = d.issues.map((x, i) => h('button', { type: 'button', class: 'bar', 'aria-expanded': 'false', onclick: () => pick(i) }, h('span', { class: 'fill', style: `width:${(100 * x.score) / most}%` }), h('span', { class: 'num' }, String(i + 1)), h('span', { class: 'what', lang: 'en' }, x.label), x.move === 'up' && x.before >= 5 && h('span', { class: 'grow num' }, `▲ ${times(x.share / x.was)}`), h('span', { class: 'num sum' }, n(Math.round(x.score)))));
+  // 긴 낱말이 칸을 넘으면 제목을 그만큼 줄인다
+  const fit = () => { const t = now.querySelector('h2'); if (!t) return; t.style.fontSize = ''; if (t.scrollWidth > t.clientWidth) t.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(t).fontSize) * t.clientWidth / t.scrollWidth) - 1}px`; };
+  new ResizeObserver(fit).observe(now);
+  const pick = (i) => {
+    const x = d.issues[i]; ui.issue = x.topic;
+    rows.forEach((el, k) => { el.setAttribute('aria-expanded', String(k === i)); el.parentNode.classList.toggle('on', k === i); el.nextElementSibling?.remove(); if (k === i && x.weeks.length > 3) el.after(weeks(x)); });
+    now.replaceChildren(...[h('p', { class: 'kick num' }, `지금 이슈 ${i + 1}위, 추천 많은 논문 ${x.liked}편`), h('h2', { lang: 'en', class: x.label.length > 17 ? 'long' : null }, x.label),
+      (x.note?.gist || x.note?.why) && h('p', { class: 'say' }, x.note.gist || x.note.why), h('ul', {}, x.move === 'up' && h('li', { class: 'num' }, moved(x)), ways(x).map((w) => h('li', { lang: 'en' }, w))),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: () => openDrawer(issueLoad(x)) }, '해설과 논문 읽기'), h('a', { href: '#issues' }, '이슈 전체'), h('a', { href: '#issues/papers' }, '추천 많은 논문'))].filter(Boolean));
+    fit();
+  };
+  const list = h('ol', {}, rows.map((el) => h('li', {}, el)));
+  pick(Math.max(0, d.issues.findIndex((x) => x.topic === ui.issue)));
+  return h('div', { class: `pulse on-sky${fresh ? ' rise' : ''}` }, now, h('div', { class: 'ranks' }, h('p', { class: 'cap' }, h('span', {}, '최근 30일 이슈 순위'), h('span', {}, '추천 합')), list));
+}
+/** 커진 주제 한 칸: 얼마나 커졌는지를 가장 크게 */
+function tile(x) {
+  const text = x.brief?.gist || x.brief?.why, few = x.before == null || x.before < 5;
+  return entry(h('article', { class: 'tile' }, h('h3', {}, opener(x.label, 'en')), text && h('p', { class: 'pline clamp' }, text),
+    h('div', { class: 'jump' }, h('div', { class: 'num' }, h('b', {}, few ? `${n(x.n)}편` : times(x.share / x.was)), h('span', {}, few ? `${x.edition.venue}, ${x.before == null ? '올해' : `${x.previous}년에는 ${x.before}편`}` : `${x.edition.venue}, ${x.previous}년 대비 비중`)), hint(mini(x.series), `${x.edition.venue} 논문 중 비중\n${x.series.map((p) => `${p.year}  ${percent(p.share)}`).join('\n')}`))), `${x.topic}@${x.edition.id}`, topicLoad(x));
+}
 async function viewHome() {
   const idea = h('textarea', { placeholder: '떠오른 연구 생각을 적으면 이미 나온 비슷한 논문을 찾아 겹치는 점과 다른 점을 알려줍니다', 'aria-label': '점검할 아이디어', required: true });
-  const tool = (path, title, text) => h('a', { class: 'tool', href: `#${path}` }, h('b', {}, title), h('span', {}, text));
+  const tool = (path, title, text) => h('a', { class: 'tool', href: `#${path}` }, h('b', {}, title), h('span', {}, text)), fresh = !kept.issues, tiles = (d) => h('div', { class: 'tiles' }, (d.stories ?? []).slice(0, 3).map(tile));
+  const hero = part('issues', (d) => pulse(d, fresh)); hero.classList.add('top');
   return [
-    page('홈', '지금 화제인 연구와 내 분야 소식을 한 번에'),
-    h('div', { class: 'home' },
-      zone('issues', '지금 이슈', '최근 30일 Hugging Face에서 추천이 몰린 주제', [['issues', '이슈 전체'], ['issues/papers', '추천 많은 논문']],
-        part('issues', (d) => (d.issues?.length ? d.issues.slice(0, 4).map((x, i) => issueRow(x, i + 1)) : h('p', { class: 'none' }, '논문을 받으면 채워집니다.')))),
-      zone('radar', '내 키워드', state.keywords.join(', ') || '키워드를 추가하면 새 논문을 모아 옵니다', [['radar', '먼저 읽기'], ['radar/topics', '주제별'], ['radar/venue', '학회 논문']],
+    h('h1', { class: 'seen' }, '홈'),
+    h('div', { class: 'home' }, hero,
+      zone('mine on-navy', 'radar', '내 키워드', state.keywords.join(', ') || '키워드를 추가하면 새 논문을 모아 옵니다', [['radar', '먼저 읽기'], ['radar/topics', '주제별'], ['radar/venue', '학회 논문']],
         part('radar', (d) => (d.first?.length ? d.first.slice(0, 3).map((p, i) => paperRow(p, { rank: i + 1 })) : h('p', { class: 'none' }, h('a', { class: 'button', href: '#radar' }, '키워드 추가하기'))))),
-      zone('weekly', '주간 브리핑', null, [['weekly', '이번 브리핑'], ['weekly/now/ideas', '이어서 해 볼 연구'], ['weekly/now/around', '키워드 밖 소식']],
-        part('weekly', (d) => [h('p', { class: 'small muted num' }, `${day(d.week)} – ${day(d.end)} · 내 키워드 새 논문 ${n(d.total)}편${d.average ? ` · 한 주 평균 ${one(d.average)}편` : ''}`), d.words.length > 0 && weekBars(d.words), d.first[0] && paperRow(d.first[0], { tag: '하나만 읽는다면', line: d.note?.sources?.find((x) => x.key === d.first[0].key)?.found })])),
-      zone('trends', '학회·저널 트렌드', '직전 대회보다 비중이 뚜렷하게 커진 주제', [['trends', 'AI 학회'], ['trends/neuro', '뇌과학'], ['trends/ai/shared', '함께 커진 주제'], ['trends/ai/venues', '학회·연도별'], ['trends/ai/talk', '커뮤니티']],
-        part('landscape', (d) => (d.stories ?? []).slice(0, 3).map((x, i) => topicRow(x, i + 1, true))), h('h3', { class: 'zsub' }, '뇌과학'), part('landscape?group=neuro', (d) => (d.stories ?? []).slice(0, 2).map((x, i) => topicRow(x, i + 1, true)))),
-      zone('analysis', '논문 분석', '논문 한 편의 기여와 새로움을 앞선 연구와 견줍니다', [['analysis', '분석한 논문'], ['analysis/all', '모아 보기']], analysisForm(),
+      zone('week card-like', 'weekly', '주간 브리핑', null, [['weekly', '이번 브리핑'], ['weekly/now/ideas', '이어서 해 볼 연구'], ['weekly/now/around', '키워드 밖 소식']],
+        part('weekly', (d) => [h('div', { class: 'figure' }, h('b', { class: 'num' }, n(d.total)), h('span', {}, '새 논문'), h('p', { class: 'small muted num' }, `${day(d.week)} – ${day(d.end)}${d.average ? `, 한 주 평균 ${one(d.average)}편` : ''}`)), d.words.length > 0 && weekBars(d.words), d.first[0] && paperRow(d.first[0], { tag: '하나만 읽는다면', line: d.note?.sources?.find((x) => x.key === d.first[0].key)?.found })])),
+      zone('open-air', 'trends', '학회·저널 트렌드', '직전 대회보다 비중이 뚜렷하게 커진 주제', [['trends', 'AI 학회'], ['trends/neuro', '뇌과학'], ['trends/ai/shared', '함께 커진 주제'], ['trends/ai/venues', '학회·연도별'], ['trends/ai/talk', '커뮤니티']],
+        h('h3', { class: 'zsub' }, 'AI 학회'), part('landscape', tiles), h('h3', { class: 'zsub' }, '뇌과학'), part('landscape?group=neuro', tiles)),
+      zone('half on-blush', 'analysis', '논문 분석', '논문 한 편의 기여와 새로움을 앞선 연구와 견줍니다', [['analysis', '분석한 논문'], ['analysis/all', '모아 보기']], analysisForm(),
         part('analyses', (d) => h('ul', { class: 'brieflist recent' }, d.list.slice(0, 3).map((a) => h('li', {}, h('button', { class: 'link', type: 'button', lang: 'en', onclick: () => goAnalysis(a.key) }, a.title), h('span', {}, a.state === 'done' ? a.contributions[0]?.text ?? `기여 ${a.contributions.length}개` : a.state === 'failed' ? '분석하지 못했습니다' : a.step ?? '순서를 기다리는 중')))))),
-      zone('library', '서재와 아이디어', null, [['library', `담아둔 논문 ${state.counts.saved}`], ['library/notes', '아이디어 노트'], ['library/check', '아이디어 점검'], ['library/gaps', '키워드 빈틈']],
+      zone('half card-like', 'library', '서재와 아이디어', null, [['library', `담아둔 논문 ${state.counts.saved}`], ['library/notes', '아이디어 노트'], ['library/check', '아이디어 점검'], ['library/gaps', '키워드 빈틈']],
         h('form', { class: 'quick', onsubmit: (e) => { e.preventDefault(); ui.idea = idea.value; ui.checked = null; location.hash = 'library/check'; } }, idea, h('div', {}, h('button', { class: 'primary' }, '아이디어 점검'))),
         h('div', { class: 'tools' }, tool('library', '비교표', '담아둔 논문 2~6편을 나란히 비교'), tool('library', '아이디어 엮기', '고른 논문을 묶어 새 연구 제안'), tool('library/gaps', '키워드 빈틈', '내 키워드와 뜨는 주제가 덜 만난 곳'), tool('library/notes', '아이디어 노트', '저장한 생각과 메모')))),
   ];
@@ -193,8 +219,7 @@ async function viewIssues() {
   if (d.empty || !d.issues.length) return [page('지금 이슈'), empty(state.sync.running ? '논문을 받는 중입니다' : '아직 받은 논문이 없습니다', '학회 자료와 Hugging Face 논문을 받으면 채워집니다. 처음에는 몇 분 걸립니다.')];
   const names = (l) => l.map((x, i) => [i ? ', ' : '', h('b', { lang: 'en' }, x.label), ` ${times(x.share / x.was)}`]), up = d.issues.filter((x) => x.move === 'up' && x.before >= 5).sort((a, b) => b.share / b.was - a.share / a.was), down = d.issues.filter((x) => x.move === 'down');
   return [
-    page('지금 이슈', `최근 30일 Hugging Face Daily Papers ${n(d.total)}편에서 추천이 몰린 이슈 ${d.issues.length}개`),
-    (up.length > 0 || down.length > 0) && h('dl', { class: 'moves' }, up.length > 0 && [h('dt', {}, '커지는 쪽'), h('dd', { class: 'num' }, names(up))], down.length > 0 && [h('dt', {}, '줄어드는 쪽'), h('dd', { class: 'num' }, names(down))]),
+    page('지금 이슈', `최근 30일 Hugging Face Daily Papers ${n(d.total)}편에서 추천이 몰린 이슈 ${d.issues.length}개`, (up.length > 0 || down.length > 0) && h('dl', { class: 'moves' }, up.length > 0 && [h('dt', {}, '커지는 쪽'), h('dd', { class: 'num' }, names(up))], down.length > 0 && [h('dt', {}, '줄어드는 쪽'), h('dd', { class: 'num' }, names(down))])),
     subs([['issues', '이슈', d.issues.length], ['issues/papers', '추천 많은 논문', c?.papers.length ?? Math.min(30, d.total)]], papers ? 'issues/papers' : 'issues'),
     rules(`추천 20 이상을 받은 논문은 ${n(d.liked)}편이고, 그중 ${n(d.covered)}편이 이 이슈들에 들어갑니다. 어느 이슈에도 들지 않은 논문도 추천이 많으면 추천 많은 논문에 나옵니다.`, [
       ['묶는 기준', '정면으로 다룬 논문', '제목에 있거나 초록에 두 번 이상 나올 때만 넣습니다'], ['이슈가 되는 조건', `${d.rules.papers}편 이상`, `그중 추천 ${d.rules.liked} 이상이 ${d.rules.hits}편 이상`], ['순위', '추천 합', `한 논문은 ${d.rules.cap}까지만 세어, 화제작 한 편이 순위를 정하지 못하게 합니다`], ['증감', '직전 30일과 비교', '우연으로 보기 어려운 차이만 커졌다, 줄었다고 적습니다']]),
@@ -376,7 +401,7 @@ async function viewEdition(id) {
   const tabs = [['rising', '커지는 주제'], ['fresh', '새로 등장'], ['falling', '줄어드는 주제']];
   put('change', h('section', {}, h('div', { class: 'head' }, h('div', {}, h('h2', {}, '늘어난 주제와 줄어든 주제'), h('p', { class: 'muted small' }, '제목이나 초록에 그 말이 나온 논문의 비중입니다. 글쓰기 유행도 조금 섞입니다. 주제를 누르면 해설과 대표 논문이 나옵니다.')),
     h('div', { class: 'seg' }, tabs.map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(ui.list === k), onclick: () => { ui.list = k; ui.all = false; render(); } }, t)))),
-    prev ? h('div', {}, h('div', { style: 'margin-bottom:8px' }, h('span', { class: 'key', style: '--c:var(--muted-mark)' }, `${prev.year}년`), h('span', { class: 'key', style: '--c:var(--blue)' }, `${ed.year}년`)), h('div', { class: 'panel' }, topicTable(d)))
+    prev ? h('div', {}, h('div', { style: 'margin-bottom:8px' }, h('span', { class: 'key', style: '--c:var(--muted-mark)' }, `${prev.year}년`), h('span', { class: 'key', style: '--c:var(--hot)' }, `${ed.year}년`)), h('div', { class: 'panel' }, topicTable(d)))
       : h('div', { class: 'panel' }, h('p', { class: 'empty' }, ed.titlesOnly ? '아직 제목만 공개되어 있어 다른 해와 비교하지 않았습니다. 초록이 올라오면 자동으로 채워집니다.' : '비교할 이전 연도 데이터가 없습니다.'))));
   if (d.timeline.length > 1) put('history', h('section', {}, h('div', { class: 'head' }, h('div', {}, h('h2', {}, `${ed.venue}에서 해마다 커진 주제`), h('p', { class: 'muted small' }, '해마다 직전 대회보다 가장 뚜렷하게 커진 주제입니다.'))),
     h('div', { class: 'panel scroll' }, h('ol', { class: 'timeline' }, [...d.timeline].reverse().map((y) => h('li', { class: y.id === ed.id ? 'on' : '' }, h('a', { href: `#trends/${y.id}` }, String(y.year)),
@@ -730,7 +755,7 @@ const render = guard(async () => {
     if (mine !== turn) return;
     const y = shown === here ? scrollY : 0, pane = main.querySelector('.split .reader'), current = main.querySelector('.split .entry[aria-current]');
     const old = pane && current && { for: shown + current.dataset.id, kids: [...pane.childNodes], top: pane.scrollTop };
-    main.replaceChildren(...body.flat().filter(Boolean)); shown = here;
+    document.body.dataset.view = v; main.replaceChildren(...body.flat().filter(Boolean)); shown = here;
     document.title = `${main.querySelector('h1')?.textContent ?? ''} · Research Issue Agent`;
     settle(old); scrollTo(0, y);
   } catch (e) {

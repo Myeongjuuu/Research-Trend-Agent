@@ -87,10 +87,10 @@ export function trendLine(series, on) {
   const X = (y) => (y0 === y1 ? W / 2 : L + 16 + ((y - y0) / (y1 - y0)) * (W - L - R - 16)), Y = (v) => T + (1 - v / max) * (H - T - B);
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': '연도별 비중' });
   for (const f of [0, 0.5, 1]) svg.append(s('line', { class: 'grid', x1: L, x2: W - R + 14, y1: Y((max * f) / 1.1), y2: Y((max * f) / 1.1) }), s('text', { x: L - 8, y: Y((max * f) / 1.1) + 4, 'text-anchor': 'end' }, f ? percent((max * f) / 1.1) : '0'));
-  svg.append(s('path', { class: 'line', stroke: 'var(--blue)', d: pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.year)},${Y(p.share)}`).join('') }));
+  svg.append(s('path', { class: 'line', stroke: 'var(--hot)', d: pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.year)},${Y(p.share)}`).join('') }));
   for (const p of pts) {
     svg.append(s('text', { x: X(p.year), y: H - 6, 'text-anchor': 'middle' }, String(p.year)),
-      hint(s('circle', { cx: X(p.year), cy: Y(p.share), r: p.id === on ? 7 : 5, fill: 'var(--blue)', stroke: 'var(--surface)', 'stroke-width': 2, tabindex: 0 }), `${p.venue} ${p.year}\n${p.n.toLocaleString()}편 · ${percent(p.share)}`));
+      hint(s('circle', { cx: X(p.year), cy: Y(p.share), r: p.id === on ? 7 : 5, fill: 'var(--hot)', stroke: 'var(--surface)', 'stroke-width': 2, tabindex: 0 }), `${p.venue} ${p.year}\n${p.n.toLocaleString()}편 · ${percent(p.share)}`));
     if (p.id === on) svg.append(s('text', { class: 'lab', x: X(p.year), y: Y(p.share) - 13, 'text-anchor': 'middle' }, percent(p.share)));
   }
   return svg;
